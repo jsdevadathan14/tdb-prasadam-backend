@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class PhoneNumbersTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {"9876543210", "+919876543210", "+91 98765-43210", "09876543210", " 98765 43210 "})
+    @ValueSource(strings = {"9876543210", "+919876543210", " 919876543210", "+91 98765-43210", "09876543210", " 98765 43210 "})
     @DisplayName("Every accepted way of writing a number gives the same 10 digits")
     void normalises(String input) {
         assertThat(PhoneNumbers.normalise(input)).isEqualTo("9876543210");
