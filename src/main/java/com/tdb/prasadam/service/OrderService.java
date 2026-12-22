@@ -1,0 +1,107 @@
+package com.tdb.prasadam.service;
+
+import com.tdb.prasadam.dto.request.OrderItemRequest;
+import com.tdb.prasadam.dto.request.OrderRequest;
+import com.tdb.prasadam.dto.response.OrderResponse;
+import com.tdb.prasadam.entity.OrderLine;
+import com.tdb.prasadam.entity.PrasadamItem;
+import com.tdb.prasadam.entity.PrasadamOrder;
+import com.tdb.prasadam.entity.Temple;
+import com.tdb.prasadam.exception.ConflictException;
+import com.tdb.prasadam.exception.InvalidFieldException;
+import com.tdb.prasadam.exception.NotFoundException;
+import com.tdb.prasadam.mapper.OrderMapper;
+import com.tdb.prasadam.repository.PrasadamItemRepository;
+import com.tdb.prasadam.repository.PrasadamOrderRepository;
+import com.tdb.prasadam.repository.TempleRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrderService {
+
+    private final TempleRepository temples;
+    private final PrasadamItemRepository items;
+    private final PrasadamOrderRepository orders;
+    private final OrderMapper mapper;
+    private final Clock clock;
+
+    public OrderService(TempleRepository temples, PrasadamItemRepository items, PrasadamOrderRepository orders,
+                        OrderMapper mapper, Clock clock) {
+        this.temples = temples;
+        this.items = items;
+        this.orders = orders;
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public OrderResponse place(Long templeId, OrderRequest request) {
+        Temple temple = temples.findById(templeId)
+                .orElseThrow(() -> new NotFoundException("Temple " + templeId + " not found"));
+        String phone = PhoneNumbers.normalise(request.phone());
+        rejectPastDate(request.collectionDate());
+        Set<Long> itemIds = distinctItemIds(request.items());
+
+        Map<Long, PrasadamItem> itemsById = items.findByTempleIdAndIdIn(templeId, itemIds).stream()
+                .collect(Collectors.toMap(PrasadamItem::getId, Function.identity()));
+
+        PrasadamOrder order = new PrasadamOrder(temple, request.devoteeName().trim(), phone,
+                request.collectionCounter().trim(), request.collectionDate(), placedNow());
+        for (OrderItemRequest line : request.items()) {
+            PrasadamItem item = orderableItem(itemsById, line.itemId(), templeId);
+            order.addLine(new OrderLine(item, line.quantity()));
+        }
+        return mapper.toResponse(orders.save(order));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse get(Long orderId) {
+        return orders.findById(orderId).map(mapper::toResponse)
+                .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+    }
+
+    /** Cut to the column's precision, so the database never rounds it (possibly into the next day). */
+    private Instant placedNow() {
+        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private void rejectPastDate(LocalDate collectionDate) {
+        if (collectionDate.isBefore(LocalDate.now(clock))) {
+            throw new InvalidFieldException("collectionDate", "must be today or later");
+        }
+    }
+
+    private static Set<Long> distinctItemIds(List<OrderItemRequest> lines) {
+        Set<Long> ids = new HashSet<>();
+        for (int i = 0; i < lines.size(); i++) {
+            Long itemId = lines.get(i).itemId();
+            if (!ids.add(itemId)) {
+                throw new InvalidFieldException("items[" + i + "].itemId",
+                        "item " + itemId + " is listed more than once; use one entry with the full quantity");
+            }
+        }
+        return ids;
+    }
+
+    private static PrasadamItem orderableItem(Map<Long, PrasadamItem> itemsById, Long itemId, Long templeId) {
+        PrasadamItem item = itemsById.get(itemId);
+        if (item == null) {
+            throw new NotFoundException("Item " + itemId + " not found in temple " + templeId);
+        }
+        if (!item.isActive()) {
+            throw new ConflictException("Item " + itemId + " (" + item.getName() + ") is not available for order");
+        }
+        return item;
+    }
+}

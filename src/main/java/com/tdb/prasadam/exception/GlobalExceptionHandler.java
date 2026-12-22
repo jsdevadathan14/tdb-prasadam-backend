@@ -77,6 +77,12 @@ public class GlobalExceptionHandler {
         return validationFailed(errors, req);
     }
 
+    /** A rule checked in the service (cross-field, clock or format rules) failed for one field. */
+    @ExceptionHandler(InvalidFieldException.class)
+    ResponseEntity<ApiError> invalidField(InvalidFieldException ex, HttpServletRequest req) {
+        return validationFailed(List.of(new ApiError.FieldError(ex.getField(), ex.getMessage())), req);
+    }
+
     /** A path variable or request parameter of the wrong type, e.g. {@code /items/abc} for a Long id. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> typeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
