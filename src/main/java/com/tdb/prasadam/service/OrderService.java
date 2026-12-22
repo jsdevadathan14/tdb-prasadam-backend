@@ -29,7 +29,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,7 +86,7 @@ public class OrderService {
         String normalisedPhone = phone == null ? null : PhoneNumbers.normalise(phone);
         Page<PrasadamOrder> found = orders.findAll(
                 OrderSpecifications.search(templeId, collectionDate, status, normalisedPhone),
-                PageRequest.of(page, size, Sort.by("id")));
+                PageRequest.of(page, size, OrderSpecifications.stableOrder(collectionDate, status, normalisedPhone)));
         return mapper.toPage(found);
     }
 
