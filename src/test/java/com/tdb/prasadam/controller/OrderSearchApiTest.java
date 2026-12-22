@@ -1,22 +1,33 @@
 package com.tdb.prasadam.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import com.tdb.prasadam.support.ApiTestBase;
 import jakarta.persistence.EntityManagerFactory;
+import java.sql.Date;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.stream.Stream;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 class OrderSearchApiTest extends ApiTestBase {
@@ -140,26 +151,78 @@ class OrderSearchApiTest extends ApiTestBase {
         mvc.perform(get("/api/temples/999/orders")).andExpect(status().isNotFound());
     }
 
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "phone = '9000000042'                                   | IDX_PRASADAM_ORDERS_TEMPLE_PHONE",
-            "collection_date = DATE '2026-02-01'                    | IDX_PRASADAM_ORDERS_TEMPLE_DATE_STATUS",
-            "collection_date = DATE '2026-02-01' AND status='PLACED'| IDX_PRASADAM_ORDERS_TEMPLE_DATE_STATUS",
-            "status = 'CANCELLED'                                   | IDX_PRASADAM_ORDERS_TEMPLE_STATUS"})
-    @DisplayName("The common searches use their index instead of scanning the table")
-    void usesIndexes(String filter, String index) {
+    static Stream<Arguments> commonSearches() {
+        String phone = "9000000044";
+        Date day = Date.valueOf("2026-02-01");
+        return Stream.of(
+                arguments("IDX_PRASADAM_ORDERS_TEMPLE_DATE:", true,
+                        new String[] {"collectionDate", day.toString()}, List.of(day)),
+                arguments("IDX_PRASADAM_ORDERS_TEMPLE_DATE_STATUS:", true,
+                        new String[] {"collectionDate", day.toString(), "status", "PLACED"}, List.of(day, "PLACED")),
+                arguments("IDX_PRASADAM_ORDERS_TEMPLE_STATUS:", true,
+                        new String[] {"status", "CANCELLED"}, List.of("CANCELLED")),
+                // With a phone (few orders) or no filter, the matching orders are sorted after the index finds them.
+                arguments("IDX_PRASADAM_ORDERS_TEMPLE_PHONE:", false, new String[] {"phone", phone}, List.of(phone)),
+                arguments("IDX_PRASADAM_ORDERS_TEMPLE_PHONE:", false,
+                        new String[] {"phone", phone, "collectionDate", day.toString(), "status", "PLACED"},
+                        List.of(day, "PLACED", phone)),
+                arguments("FK_PRASADAM_ORDERS_TEMPLE_INDEX", false, new String[] {}, List.of()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("commonSearches")
+    @DisplayName("The page and count queries the app runs use an index instead of scanning the table")
+    void usesIndexes(String index, boolean readsInOrder, String[] params, List<Object> filterValues) throws Exception {
         jdbc.update("""
                 INSERT INTO prasadam_orders (temple_id, devotee_name, phone, collection_counter, collection_date,
                                              status, total_amount, placed_at)
-                SELECT 1, 'Devotee', CAST(9000000000 + x AS VARCHAR), 'Pamba', DATEADD(DAY, MOD(x, 100), DATE '2026-01-10'),
+                SELECT 1 + MOD(x, 2), 'Devotee', CAST(9000000000 + x AS VARCHAR), 'Pamba',
+                       DATEADD(DAY, MOD(x / 2, 100), DATE '2026-01-10'),
                        CASE WHEN MOD(x, 50) = 0 THEN 'CANCELLED' ELSE 'PLACED' END, 100, CURRENT_TIMESTAMP
                 FROM SYSTEM_RANGE(1, 5000)""");
         jdbc.execute("ANALYZE");
 
-        String plan = jdbc.queryForObject("EXPLAIN SELECT * FROM prasadam_orders WHERE temple_id = 1 AND " + filter
-                + " ORDER BY id FETCH FIRST 20 ROWS ONLY", String.class);
+        // A page size of 1 fills the page, so the app also has to run its count query.
+        List<String> queries = orderQueriesDuring(() -> search(with(params, "size", "1")));
 
-        assertThat(plan).contains(index).doesNotContain("tableScan");
+        assertThat(queries).hasSize(2);
+        assertThat(queries.get(0)).contains("order by").contains("fetch first");
+        assertThat(queries.get(1)).contains("count(");
+        for (String sql : queries) {
+            List<Object> values = new ArrayList<>(List.of(1L));
+            values.addAll(filterValues);
+            boolean pageQuery = sql.contains("fetch first");
+            if (pageQuery) {
+                values.addAll(List.of(0, 1));
+            }
+            String plan = jdbc.queryForObject("EXPLAIN " + sql, String.class, values.toArray());
+            assertThat(plan).contains("PUBLIC." + index).doesNotContain("tableScan");
+            if (pageQuery && readsInOrder) {
+                assertThat(plan).contains("/* index sorted */");
+            }
+        }
+    }
+
+    /** The SQL Hibernate itself runs against prasadam_orders during the action, read from its SQL log. */
+    private static List<String> orderQueriesDuring(Callable<?> action) throws Exception {
+        Logger sqlLog = (Logger) LoggerFactory.getLogger("org.hibernate.SQL");
+        Level previous = sqlLog.getLevel();
+        ListAppender<ILoggingEvent> captured = new ListAppender<>();
+        captured.start();
+        sqlLog.addAppender(captured);
+        sqlLog.setLevel(Level.DEBUG);
+        try {
+            action.call();
+        } finally {
+            sqlLog.setLevel(previous);
+            sqlLog.detachAppender(captured);
+        }
+        return captured.list.stream().map(ILoggingEvent::getFormattedMessage)
+                .filter(sql -> sql.contains("from prasadam_orders")).toList();
+    }
+
+    private static String[] with(String[] params, String... more) {
+        return Stream.concat(Stream.of(params), Stream.of(more)).toArray(String[]::new);
     }
 
     private String search(String... params) throws Exception {
