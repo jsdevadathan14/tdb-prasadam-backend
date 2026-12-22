@@ -61,7 +61,8 @@ Entities
 - **PrasadamItem** (`prasadam_items`): belongs to a temple; `name` (unique per temple), `price`,
   `active`, and from P3 an optional `dailyLimit` (null = unlimited).
 - **PrasadamOrder** (`prasadam_orders`): belongs to a temple; `devoteeName`, `phone`,
-  `collectionCounter` (free text), `collectionDate`, `status`, `totalAmount`, `placedAt` (`Instant`).
+  `collectionCounter` (free text), `collectionDate`, `status`, `totalAmount`, `placedAt` and, once
+  cancelled, `cancelledAt` (`Instant`).
 - **OrderLine** (`order_lines`): belongs to an order; the item, `itemName` and `unitPrice` as they were
   when ordered, `quantity`, `lineTotal`.
 

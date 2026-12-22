@@ -45,7 +45,7 @@ Two temples are seeded: `1` Sabarimala Sree Dharma Sastha Temple and `2` Ettuman
 | POST | `/api/temples/{templeId}/orders` | Place an order; the server computes the total and rejects an order over an item's daily limit (409) |
 | GET | `/api/temples/{templeId}/orders` | Search orders by `collectionDate`, `status` and `phone` (all optional), in pages: `page` from 0, `size` up to 100 |
 | GET | `/api/orders/{orderId}` | Get an order by id |
-| POST | `/api/orders/{orderId}/cancel` | Cancel an order, which frees its daily limit; a second cancel is a 409 |
+| POST | `/api/orders/{orderId}/cancel` | Cancel an order, which frees its daily limit and records `cancelledAt`; a second cancel is a 409 |
 | GET | `/api/temples/{templeId}/reports/daily-collection?date=2027-01-10` | Total amount, and quantity and amount per item, for orders placed on that date (IST), cancelled ones excluded |
 
 Example (use a `collectionDate` of today or later):

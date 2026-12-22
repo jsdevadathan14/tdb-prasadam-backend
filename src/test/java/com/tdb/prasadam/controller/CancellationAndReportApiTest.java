@@ -95,6 +95,17 @@ class CancellationAndReportApiTest extends ApiTestBase {
     }
 
     @Test
+    @DisplayName("A cancelled order records when it was cancelled; a placed one has no cancellation time")
+    void recordsCancellationTime() throws Exception {
+        long order = place(1, line(insertItem(1, "Aravana", "100.00", null), 1));
+        mvc.perform(get("/api/orders/" + order)).andExpect(jsonPath("$.cancelledAt").isEmpty());
+
+        String now = FixedClockConfig.NOW.atZone(FixedClockConfig.ZONE).toInstant().toString();
+        cancel(order).andExpect(jsonPath("$.cancelledAt").value(now));
+        mvc.perform(get("/api/orders/" + order)).andExpect(jsonPath("$.cancelledAt").value(now));
+    }
+
+    @Test
     @DisplayName("The report covers one temple only")
     void reportsOneTemple() throws Exception {
         long aravana = insertItem(1, "Aravana", "100.00", null);
