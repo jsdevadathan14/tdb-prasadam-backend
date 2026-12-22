@@ -33,7 +33,8 @@ public class ItemService {
         Temple temple = requireTemple(templeId);
         String name = request.name().trim();
         rejectDuplicateName(templeId, name, null);
-        PrasadamItem item = new PrasadamItem(temple, name, money(request.price()), request.active());
+        PrasadamItem item = new PrasadamItem(temple, name, money(request.price()), request.active(),
+                request.dailyLimit());
         return mapper.toResponse(items.save(item));
     }
 
@@ -43,7 +44,7 @@ public class ItemService {
         PrasadamItem item = requireItem(templeId, itemId);
         String name = request.name().trim();
         rejectDuplicateName(templeId, name, itemId);
-        item.update(name, money(request.price()), request.active());
+        item.update(name, money(request.price()), request.active(), request.dailyLimit());
         return mapper.toResponse(item);
     }
 
