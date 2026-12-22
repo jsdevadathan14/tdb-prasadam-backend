@@ -21,15 +21,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -50,21 +50,23 @@ public class OrderService {
         this.clock = clock;
     }
 
-    @Transactional
+    /**
+     * The item rows are locked before their daily totals are read, so simultaneous orders cannot both take the
+     * last of an item. READ_COMMITTED makes the total include the order this one waited for.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse place(Long templeId, OrderRequest request) {
         Temple temple = temples.findById(templeId)
                 .orElseThrow(() -> new NotFoundException("Temple " + templeId + " not found"));
         String phone = PhoneNumbers.normalise(request.phone());
         rejectPastDate(request.collectionDate());
-        Set<Long> itemIds = distinctItemIds(request.items());
-
-        Map<Long, PrasadamItem> itemsById = items.findByTempleIdAndIdIn(templeId, itemIds).stream()
-                .collect(Collectors.toMap(PrasadamItem::getId, Function.identity()));
+        Map<Long, PrasadamItem> itemsById = lockItems(templeId, distinctItemIds(request.items()));
 
         PrasadamOrder order = new PrasadamOrder(temple, request.devoteeName().trim(), phone,
                 request.collectionCounter().trim(), request.collectionDate(), placedNow());
         for (OrderItemRequest line : request.items()) {
             PrasadamItem item = orderableItem(itemsById, line.itemId(), templeId);
+            rejectOverDailyLimit(templeId, item, line.quantity(), request.collectionDate());
             order.addLine(new OrderLine(item, line.quantity()));
         }
         return mapper.toResponse(orders.save(order));
@@ -101,8 +103,28 @@ public class OrderService {
         }
     }
 
-    private static Set<Long> distinctItemIds(List<OrderItemRequest> lines) {
-        Set<Long> ids = new HashSet<>();
+    /** Always locks in ascending id, so two orders sharing items cannot deadlock. */
+    private Map<Long, PrasadamItem> lockItems(Long templeId, SortedSet<Long> itemIds) {
+        Map<Long, PrasadamItem> locked = new HashMap<>();
+        for (Long itemId : itemIds) {
+            items.findAndLock(itemId, templeId).ifPresent(item -> locked.put(itemId, item));
+        }
+        return locked;
+    }
+
+    private void rejectOverDailyLimit(Long templeId, PrasadamItem item, int quantity, LocalDate collectionDate) {
+        if (item.getDailyLimit() == null) {
+            return;
+        }
+        long left = item.getDailyLimit() - orders.quantityOrdered(templeId, item.getId(), collectionDate);
+        if (quantity > left) {
+            throw new ConflictException("Item " + item.getId() + " (" + item.getName() + ") has " + Math.max(left, 0)
+                    + " left for " + collectionDate + " (daily limit " + item.getDailyLimit() + ")");
+        }
+    }
+
+    private static SortedSet<Long> distinctItemIds(List<OrderItemRequest> lines) {
+        SortedSet<Long> ids = new TreeSet<>();
         for (int i = 0; i < lines.size(); i++) {
             Long itemId = lines.get(i).itemId();
             if (!ids.add(itemId)) {
