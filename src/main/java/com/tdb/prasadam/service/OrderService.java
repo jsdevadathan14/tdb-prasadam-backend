@@ -78,6 +78,18 @@ public class OrderService {
                 .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
     }
 
+    /** The daily limit is freed by the status alone: cancelled orders are left out of the day's sum. */
+    @Transactional
+    public OrderResponse cancel(Long orderId) {
+        PrasadamOrder order = orders.findAndLock(orderId)
+                .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ConflictException("Order " + orderId + " is already cancelled");
+        }
+        order.cancel();
+        return mapper.toResponse(order);
+    }
+
     /** Ordered by id: new orders join at the end, so they never shift the pages already read. */
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> search(Long templeId, LocalDate collectionDate, OrderStatus status,
