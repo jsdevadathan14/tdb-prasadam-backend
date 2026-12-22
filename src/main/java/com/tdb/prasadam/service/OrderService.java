@@ -63,7 +63,7 @@ public class OrderService {
         Map<Long, PrasadamItem> itemsById = lockItems(templeId, distinctItemIds(request.items()));
 
         PrasadamOrder order = new PrasadamOrder(temple, request.devoteeName().trim(), phone,
-                request.collectionCounter().trim(), request.collectionDate(), placedNow());
+                request.collectionCounter().trim(), request.collectionDate(), now());
         for (OrderItemRequest line : request.items()) {
             PrasadamItem item = orderableItem(itemsById, line.itemId(), templeId);
             rejectOverDailyLimit(templeId, item, line.quantity(), request.collectionDate());
@@ -76,6 +76,18 @@ public class OrderService {
     public OrderResponse get(Long orderId) {
         return orders.findById(orderId).map(mapper::toResponse)
                 .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+    }
+
+    /** The daily limit is freed by the status alone: cancelled orders are left out of the day's sum. */
+    @Transactional
+    public OrderResponse cancel(Long orderId) {
+        PrasadamOrder order = orders.findAndLock(orderId)
+                .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new ConflictException("Order " + orderId + " is already cancelled");
+        }
+        order.cancel(now());
+        return mapper.toResponse(order);
     }
 
     /** Ordered by id: new orders join at the end, so they never shift the pages already read. */
@@ -93,7 +105,7 @@ public class OrderService {
     }
 
     /** Cut to the column's precision, so the database never rounds it (possibly into the next day). */
-    private Instant placedNow() {
+    private Instant now() {
         return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 

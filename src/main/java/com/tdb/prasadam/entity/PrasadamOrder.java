@@ -52,6 +52,9 @@ public class PrasadamOrder {
 
     private Instant placedAt;
 
+    /** Null until the order is cancelled. */
+    private Instant cancelledAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @OrderBy("id")
     @BatchSize(size = 100)
@@ -75,6 +78,11 @@ public class PrasadamOrder {
         line.attachTo(this);
         lines.add(line);
         totalAmount = totalAmount.add(line.getLineTotal());
+    }
+
+    public void cancel(Instant cancelledAt) {
+        this.status = OrderStatus.CANCELLED;
+        this.cancelledAt = cancelledAt;
     }
 
     public Long getId() {
@@ -111,6 +119,10 @@ public class PrasadamOrder {
 
     public Instant getPlacedAt() {
         return placedAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 
     public List<OrderLine> getLines() {

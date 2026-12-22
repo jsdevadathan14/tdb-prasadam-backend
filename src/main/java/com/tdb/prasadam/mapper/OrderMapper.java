@@ -14,7 +14,7 @@ public class OrderMapper {
     public OrderResponse toResponse(PrasadamOrder order) {
         return new OrderResponse(order.getId(), order.getTemple().getId(), order.getDevoteeName(), order.getPhone(),
                 order.getCollectionCounter(), order.getCollectionDate(), order.getStatus(), order.getTotalAmount(),
-                order.getPlacedAt(), order.getLines().stream().map(this::toLine).toList());
+                order.getPlacedAt(), order.getCancelledAt(), order.getLines().stream().map(this::toLine).toList());
     }
 
     public PageResponse<OrderResponse> toPage(Page<PrasadamOrder> page) {
