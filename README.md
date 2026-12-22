@@ -11,7 +11,7 @@ cancellation with a daily collection report.
 | # | Problem | Branch | PR |
 |---|---------|--------|----|
 | P1 | Items and Orders API | `feature/p1-items` | [#1](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/1) |
-| P2 | Order Search | `feature/p2-order-search` | |
+| P2 | Order Search | `feature/p2-order-search` | [#2](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/2) |
 | P3 | Daily Limits | `feature/p3-daily-limits` | |
 | P4 | Cancellation and Daily Collection | `feature/p4-cancellation-report` | |
 
