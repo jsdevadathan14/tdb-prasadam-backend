@@ -17,6 +17,7 @@ import com.tdb.prasadam.repository.TempleRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +57,7 @@ public class OrderService {
                 .collect(Collectors.toMap(PrasadamItem::getId, Function.identity()));
 
         PrasadamOrder order = new PrasadamOrder(temple, request.devoteeName().trim(), phone,
-                request.collectionCounter().trim(), request.collectionDate(), Instant.now(clock));
+                request.collectionCounter().trim(), request.collectionDate(), placedNow());
         for (OrderItemRequest line : request.items()) {
             PrasadamItem item = orderableItem(itemsById, line.itemId(), templeId);
             order.addLine(new OrderLine(item, line.quantity()));
@@ -68,6 +69,11 @@ public class OrderService {
     public OrderResponse get(Long orderId) {
         return orders.findById(orderId).map(mapper::toResponse)
                 .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+    }
+
+    /** Cut to the column's precision, so the database never rounds it (possibly into the next day). */
+    private Instant placedNow() {
+        return Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
     }
 
     private void rejectPastDate(LocalDate collectionDate) {
