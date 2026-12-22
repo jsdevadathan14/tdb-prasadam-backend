@@ -11,7 +11,7 @@ cancellation with a daily collection report.
 | # | Problem | Branch | PR |
 |---|---------|--------|----|
 | P1 | Items and Orders API | `feature/p1-items` | [#1](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/1) |
-| P2 | Order Search | `feature/p2-order-search` | |
+| P2 | Order Search | `feature/p2-order-search` | [#2](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/2) |
 | P3 | Daily Limits | `feature/p3-daily-limits` | |
 | P4 | Cancellation and Daily Collection | `feature/p4-cancellation-report` | |
 
@@ -43,6 +43,7 @@ Two temples are seeded: `1` Sabarimala Sree Dharma Sastha Temple and `2` Ettuman
 | GET | `/api/temples/{templeId}/items/{itemId}` | Get one item |
 | PUT | `/api/temples/{templeId}/items/{itemId}` | Replace an item's name, price and active flag |
 | POST | `/api/temples/{templeId}/orders` | Place an order; the server computes the total |
+| GET | `/api/temples/{templeId}/orders` | Search orders by `collectionDate`, `status` and `phone` (all optional), in pages: `page` from 0, `size` up to 100 |
 | GET | `/api/orders/{orderId}` | Get an order by id |
 
 Example (use a `collectionDate` of today or later):
@@ -53,6 +54,7 @@ curl -X POST localhost:8080/api/temples/1/orders -H 'Content-Type: application/j
   -d '{"devoteeName":"Lakshmi","phone":"+91 98765 43210","collectionCounter":"Pamba",
        "collectionDate":"2027-01-10","items":[{"itemId":1,"quantity":2}]}'
 curl localhost:8080/api/orders/1
+curl 'localhost:8080/api/temples/1/orders?phone=9876543210&status=PLACED&page=0&size=20'
 ```
 
 ## Tech stack and conventions
