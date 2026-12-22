@@ -3,7 +3,9 @@ package com.tdb.prasadam.service;
 import com.tdb.prasadam.dto.request.OrderItemRequest;
 import com.tdb.prasadam.dto.request.OrderRequest;
 import com.tdb.prasadam.dto.response.OrderResponse;
+import com.tdb.prasadam.dto.response.PageResponse;
 import com.tdb.prasadam.entity.OrderLine;
+import com.tdb.prasadam.entity.OrderStatus;
 import com.tdb.prasadam.entity.PrasadamItem;
 import com.tdb.prasadam.entity.PrasadamOrder;
 import com.tdb.prasadam.entity.Temple;
@@ -11,6 +13,7 @@ import com.tdb.prasadam.exception.ConflictException;
 import com.tdb.prasadam.exception.InvalidFieldException;
 import com.tdb.prasadam.exception.NotFoundException;
 import com.tdb.prasadam.mapper.OrderMapper;
+import com.tdb.prasadam.repository.OrderSpecifications;
 import com.tdb.prasadam.repository.PrasadamItemRepository;
 import com.tdb.prasadam.repository.PrasadamOrderRepository;
 import com.tdb.prasadam.repository.TempleRepository;
@@ -24,6 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +75,20 @@ public class OrderService {
     public OrderResponse get(Long orderId) {
         return orders.findById(orderId).map(mapper::toResponse)
                 .orElseThrow(() -> new NotFoundException("Order " + orderId + " not found"));
+    }
+
+    /** Ordered by id: new orders join at the end, so they never shift the pages already read. */
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> search(Long templeId, LocalDate collectionDate, OrderStatus status,
+                                              String phone, int page, int size) {
+        if (!temples.existsById(templeId)) {
+            throw new NotFoundException("Temple " + templeId + " not found");
+        }
+        String normalisedPhone = phone == null ? null : PhoneNumbers.normalise(phone);
+        Page<PrasadamOrder> found = orders.findAll(
+                OrderSpecifications.search(templeId, collectionDate, status, normalisedPhone),
+                PageRequest.of(page, size, Sort.by("id")));
+        return mapper.toPage(found);
     }
 
     /** Cut to the column's precision, so the database never rounds it (possibly into the next day). */
