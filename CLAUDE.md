@@ -10,7 +10,8 @@ criteria, is in `.claude/assignment/requirements.md`; the decision log is `.clau
 - Java 21, Spring Boot 3.5.x (`spring-boot-starter-parent`), Maven through the wrapper (`./mvnw`).
 - Spring Web, Bean Validation, Spring Data JPA, H2 (in-memory), Flyway.
 - Tests: JUnit 5, Spring Boot Test, MockMvc, AssertJ, Mockito.
-- Do not add dependencies (Lombok, MapStruct, springdoc, …) unless the brief asks for them.
+- springdoc-openapi (2.x, the Spring Boot 3 line) serves Swagger UI at `/swagger-ui.html`.
+- Do not add other dependencies (Lombok, MapStruct, …) unless the brief or the user asks for them.
 
 ## Commands (use the Bash tool, from the repo root)
 | What | Command |

@@ -32,6 +32,8 @@ startup.
 ```
 
 ## API
+Interactive docs (Swagger UI): http://localhost:8080/swagger-ui.html. OpenAPI JSON: http://localhost:8080/v3/api-docs.
+
 Two temples are seeded: `1` Sabarimala Sree Dharma Sastha Temple and `2` Ettumanoor Mahadeva Temple.
 
 | Method | Path | What it does |
@@ -54,7 +56,8 @@ curl localhost:8080/api/orders/1
 ```
 
 ## Tech stack and conventions
-- Java 21, Spring Boot 3.5 (Web, Validation, Data JPA), H2, Flyway, Maven wrapper.
+- Java 21, Spring Boot 3.5 (Web, Validation, Data JPA), H2, Flyway, springdoc-openapi (Swagger UI),
+  Maven wrapper.
 - Layered layout: `controller` → `service` → `repository`, with `entity`, `dto` (request/response
   records), `mapper` and `exception` packages.
 - Every error uses one JSON shape: `timestamp`, `status`, `error`, `message`, `path`, `fieldErrors`.
