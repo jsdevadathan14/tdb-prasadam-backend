@@ -1,0 +1,2 @@
+-- Baseline migration, intentionally empty: it ships in the setup commit.
+-- Add the domain schema in new files (V2__create_<table>.sql, ...). Never edit a merged migration.

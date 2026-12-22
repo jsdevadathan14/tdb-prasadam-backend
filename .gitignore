@@ -1,0 +1,30 @@
+# Build output
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Local harness and assessment material (not part of the submission)
+.claude/
+CLAUDE.local.md
+ASSESSMENT-DAY.md
+*.pdf
+
+# Local H2 database files
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Secrets
+.env
+.env.*
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+*.swp
+.DS_Store
+Thumbs.db
