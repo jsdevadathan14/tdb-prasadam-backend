@@ -28,18 +28,22 @@ public class PrasadamItem {
 
     private boolean active;
 
+    /** The most that may be ordered for one collection date; null means unlimited. */
+    private Integer dailyLimit;
+
     protected PrasadamItem() {
     }
 
-    public PrasadamItem(Temple temple, String name, BigDecimal price, boolean active) {
+    public PrasadamItem(Temple temple, String name, BigDecimal price, boolean active, Integer dailyLimit) {
         this.temple = temple;
-        update(name, price, active);
+        update(name, price, active, dailyLimit);
     }
 
-    public final void update(String name, BigDecimal price, boolean active) {
+    public final void update(String name, BigDecimal price, boolean active, Integer dailyLimit) {
         this.name = name;
         this.price = price;
         this.active = active;
+        this.dailyLimit = dailyLimit;
     }
 
     public Long getId() {
@@ -60,5 +64,9 @@ public class PrasadamItem {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Integer getDailyLimit() {
+        return dailyLimit;
     }
 }

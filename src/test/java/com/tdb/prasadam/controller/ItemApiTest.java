@@ -56,6 +56,23 @@ class ItemApiTest extends ApiTestBase {
     }
 
     @Test
+    @DisplayName("The daily limit is optional, at least 1, and removed by an update that leaves it out")
+    void managesDailyLimit() throws Exception {
+        long id = idOf(mvc.perform(post(ITEMS).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("name", "Aravana", "price", 100, "active", true, "dailyLimit", 500))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dailyLimit").value(500)));
+        mvc.perform(put(ITEMS + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("name", "Aravana", "price", 100, "active", true, "dailyLimit", 0))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("dailyLimit"));
+        mvc.perform(put(ITEMS + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("name", "Aravana", "price", 100, "active", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyLimit").isEmpty());
+    }
+
+    @Test
     @DisplayName("400: every invalid item field is reported")
     void validatesFields() throws Exception {
         mvc.perform(post(ITEMS).contentType(MediaType.APPLICATION_JSON)

@@ -12,7 +12,7 @@ cancellation with a daily collection report.
 |---|---------|--------|----|
 | P1 | Items and Orders API | `feature/p1-items` | [#1](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/1) |
 | P2 | Order Search | `feature/p2-order-search` | [#2](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/2) |
-| P3 | Daily Limits | `feature/p3-daily-limits` | |
+| P3 | Daily Limits | `feature/p3-daily-limits` | [#3](https://github.com/jsdevadathan14/tdb-prasadam-backend/pull/3) |
 | P4 | Cancellation and Daily Collection | `feature/p4-cancellation-report` | |
 
 ## Requirements
@@ -38,11 +38,11 @@ Two temples are seeded: `1` Sabarimala Sree Dharma Sastha Temple and `2` Ettuman
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| POST | `/api/temples/{templeId}/items` | Add a prasadam item (`name`, `price`, `active`) |
+| POST | `/api/temples/{templeId}/items` | Add a prasadam item (`name`, `price`, `active`, optional `dailyLimit`) |
 | GET | `/api/temples/{templeId}/items` | List the temple's items by name |
 | GET | `/api/temples/{templeId}/items/{itemId}` | Get one item |
-| PUT | `/api/temples/{templeId}/items/{itemId}` | Replace an item's name, price and active flag |
-| POST | `/api/temples/{templeId}/orders` | Place an order; the server computes the total |
+| PUT | `/api/temples/{templeId}/items/{itemId}` | Replace all of an item's fields; leaving out `dailyLimit` removes the limit |
+| POST | `/api/temples/{templeId}/orders` | Place an order; the server computes the total and rejects an order over an item's daily limit (409) |
 | GET | `/api/temples/{templeId}/orders` | Search orders by `collectionDate`, `status` and `phone` (all optional), in pages: `page` from 0, `size` up to 100 |
 | GET | `/api/orders/{orderId}` | Get an order by id |
 
