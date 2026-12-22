@@ -32,10 +32,26 @@ startup.
 ```
 
 ## API
-Each pull request adds its endpoints here.
+Two temples are seeded: `1` Sabarimala Sree Dharma Sastha Temple and `2` Ettumanoor Mahadeva Temple.
 
 | Method | Path | What it does |
 |--------|------|--------------|
+| POST | `/api/temples/{templeId}/items` | Add a prasadam item (`name`, `price`, `active`) |
+| GET | `/api/temples/{templeId}/items` | List the temple's items by name |
+| GET | `/api/temples/{templeId}/items/{itemId}` | Get one item |
+| PUT | `/api/temples/{templeId}/items/{itemId}` | Replace an item's name, price and active flag |
+| POST | `/api/temples/{templeId}/orders` | Place an order; the server computes the total |
+| GET | `/api/orders/{orderId}` | Get an order by id |
+
+Example (use a `collectionDate` of today or later):
+```bash
+curl -X POST localhost:8080/api/temples/1/items -H 'Content-Type: application/json' \
+  -d '{"name":"Aravana","price":100,"active":true}'
+curl -X POST localhost:8080/api/temples/1/orders -H 'Content-Type: application/json' \
+  -d '{"devoteeName":"Lakshmi","phone":"+91 98765 43210","collectionCounter":"Pamba",
+       "collectionDate":"2027-01-10","items":[{"itemId":1,"quantity":2}]}'
+curl localhost:8080/api/orders/1
+```
 
 ## Tech stack and conventions
 - Java 21, Spring Boot 3.5 (Web, Validation, Data JPA), H2, Flyway, Maven wrapper.
