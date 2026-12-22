@@ -1,5 +1,6 @@
 package com.tdb.prasadam.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,7 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.tdb.prasadam.support.ApiTestBase;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -70,6 +77,30 @@ class ItemApiTest extends ApiTestBase {
                         .content(toJson(Map.of("name", "Aravana", "price", "50", "active", true))))
                 .andExpect(status().isConflict());
         create("/api/temples/2/items", "Aravana", "100").andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("409: simultaneous creates of one name in different cases store exactly one item")
+    void rejectsConcurrentDuplicateName() throws Exception {
+        List<String> spellings = List.of("Aravana", "aravana", "ARAVANA", "aRavana", "arAvana", "araVana", "aravAna", "aravaNa");
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(spellings.size());
+        List<Integer> statuses = new ArrayList<>();
+        try {
+            List<Future<Integer>> results = spellings.stream().map(name -> pool.submit(() -> {
+                start.await();
+                return create(ITEMS, name, "100").andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(statuses).containsOnly(201, 409).containsOnlyOnce(201);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM prasadam_items", Integer.class)).isEqualTo(1);
     }
 
     @Test
