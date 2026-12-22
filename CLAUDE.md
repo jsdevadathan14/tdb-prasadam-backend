@@ -73,7 +73,7 @@ Rules
 | The server computes `lineTotal = unitPrice × quantity` and `totalAmount = Σ lineTotal`; the client never sends prices | P1 |
 | Every item in an order belongs to the order's temple (else 404) and is active (else 409); an item appears once per order (else 400) | P1 |
 | `collectionDate` is today (IST) or later (else 400) | P1 |
-| Phone is stored as 10 digits starting 6–9; an optional `+91` or `0` prefix, spaces and hyphens are stripped, for storage and for search | P1, P2 |
+| Phone is stored as 10 digits starting 6–9; an optional `+91`, `91` or `0` prefix, spaces and hyphens are stripped, for storage and for search | P1, P2 |
 | Orders list: per temple, filter by `collectionDate` and `status`, search by phone, paged, stable order | P2 |
 | Quantity in non-cancelled orders per item per **collection date** never exceeds `dailyLimit` (else 409), including under simultaneous requests | P3 |
 | Cancelling frees the order's daily limit; cancelling twice is a 409 | P4 |
