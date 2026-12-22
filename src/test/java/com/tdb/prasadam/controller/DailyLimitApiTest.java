@@ -84,6 +84,19 @@ class DailyLimitApiTest extends ApiTestBase {
     }
 
     @Test
+    @DisplayName("A cancelled order does not count towards the limit")
+    void ignoresCancelledOrders() throws Exception {
+        long aravana = insertItem("Aravana", 5);
+        place(DAY_1, line(aravana, 5)).andExpect(status().isCreated());
+        place(DAY_1, line(aravana, 1)).andExpect(status().isConflict());
+
+        jdbc.update("UPDATE prasadam_orders SET status = 'CANCELLED'");
+
+        place(DAY_1, line(aravana, 5)).andExpect(status().isCreated());
+        place(DAY_1, line(aravana, 1)).andExpect(status().isConflict());
+    }
+
+    @Test
     @DisplayName("An item without a daily limit is unlimited")
     void allowsUnlimitedItem() throws Exception {
         long payasam = insertItem("Payasam", null);
